@@ -19,6 +19,7 @@ static const QString TouchpadSwipeString = "TouchpadSwipe"_L1;
 static const QString TouchpadPinchString = "TouchpadPinch"_L1;
 static const QString TouchscreenSwipeString = "TouchscreenSwipe"_L1;
 static const QString TouchscreenPinchString = "TouchscreenPinch"_L1;
+static const QString LineShapeString = "LineShape"_L1;
 
 namespace
 {
@@ -40,7 +41,8 @@ std::pair<QString, QString> serializeParams(const Variant &trigger);
 using TriggerVariant = std::variant<TouchpadSwipeGesture, //
                                     TouchpadPinchGesture,
                                     TouchscreenSwipeGesture,
-                                    TouchscreenPinchGesture>;
+                                    TouchscreenPinchGesture,
+                                    LineShapeGesture>;
 enum class NoTriggerVariant {
     Uninitialized, // have not yet tried to deserialize
     Unparseable, // have tried to deserialize and failed
@@ -180,6 +182,11 @@ KGlobalShortcutTrigger::KGlobalShortcutTrigger(const TouchscreenPinchGesture &sc
 {
 }
 
+KGlobalShortcutTrigger::KGlobalShortcutTrigger(const LineShapeGesture &sc)
+    : d(new KGlobalShortcutTriggerPrivate(sc))
+{
+}
+
 const TouchpadSwipeGesture *KGlobalShortcutTrigger::asTouchpadSwipeGesture() const
 {
     d->deserialize();
@@ -202,6 +209,12 @@ const TouchscreenPinchGesture *KGlobalShortcutTrigger::asTouchscreenPinchGesture
 {
     d->deserialize();
     return d->variant.has_value() ? std::get_if<TouchscreenPinchGesture>(&d->variant.value()) : nullptr;
+}
+
+const LineShapeGesture *KGlobalShortcutTrigger::asLineShapeGesture() const
+{
+    d->deserialize();
+    return d->variant.has_value() ? std::get_if<LineShapeGesture>(&d->variant.value()) : nullptr;
 }
 
 namespace
@@ -285,6 +298,47 @@ static MaybeTriggerVariant parsePinchGestureParams(const QStringView &serialized
         .direction = direction,
     }};
 }
+
+template<>
+QPair<QString, QString> serializeParams(const LineShapeGesture &g)
+{
+    QString serialized;
+    serialized.reserve(g.points.size() * 5); // at least one char each for x, y, point delim, 2 parentheses
+    for (const QPointF &p : g.points) {
+        serialized += '('_L1 % QString::number(p.x()) % ';'_L1 % QString::number(p.y()) % ')'_L1;
+    }
+    return {LineShapeString, serialized};
+}
+
+static MaybeTriggerVariant parseLineShapeParams(const QStringView &serialized)
+{
+    // e.g. "(x1;y1)(x2;y2)(x3;y3)"
+    QList<QPointF> points;
+    bool okX = false;
+    bool okY = false;
+
+    if (serialized.size() < 2 || serialized[0] != '('_L1 || serialized[serialized.size() - 1] != ')'_L1) {
+        return std::unexpected(NoTriggerVariant::Unparseable);
+    }
+
+    for (const QStringView &pointString : serialized.sliced(1, serialized.size() - 2).tokenize(")("_L1)) {
+        QList<QStringView> numStrings = pointString.split(';'_L1);
+        if (numStrings.size() != 2) { // x, y
+            return std::unexpected(NoTriggerVariant::Unparseable);
+        }
+        qreal x = numStrings[0].toDouble(&okX);
+        qreal y = numStrings[1].toDouble(&okY);
+        if (!okX || !okY) {
+            return std::unexpected(NoTriggerVariant::Unparseable);
+        }
+        points.emplaceBack(x, y);
+    }
+
+    if (points.size() < 2) { // need at least source and destination points
+        return std::unexpected(NoTriggerVariant::Unparseable);
+    }
+    return {LineShapeGesture{.points = points}};
+}
 } // namespace
 
 void KGlobalShortcutTriggerPrivate::deserialize()
@@ -308,6 +362,8 @@ void KGlobalShortcutTriggerPrivate::deserialize()
         variant = parseSwipeGestureParams<TouchscreenSwipeGesture>(paramStringView());
     } else if (triggerType == TouchscreenPinchString) {
         variant = parsePinchGestureParams<TouchscreenPinchGesture>(paramStringView());
+    } else if (triggerType == LineShapeString) {
+        variant = parseLineShapeParams(paramStringView());
     } else {
         variant = std::unexpected(NoTriggerVariant::Unparseable);
     }
