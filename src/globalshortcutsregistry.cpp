@@ -605,7 +605,8 @@ bool GlobalShortcutsRegistry::processKey(int keyQt, ShortcutKeyState state)
         m_heldShortcuts.insert(heldKey, shortcut);
     }
 
-    return true;
+    bool consumesKeyEvent = !shortcut->shouldPassThroughKeyEvent();
+    return consumesKeyEvent;
 }
 
 bool GlobalShortcutsRegistry::pointerPressed(Qt::MouseButtons pointerButtons)

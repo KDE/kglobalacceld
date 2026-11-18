@@ -17,6 +17,8 @@
 
 using namespace Qt::StringLiterals;
 
+static constexpr QLatin1StringView MomentaryConfigKey = "Momentary"_L1;
+static constexpr QLatin1StringView PassThroughKeyEventConfigKey = "PassThroughKeyEvent"_L1;
 static constexpr QLatin1StringView CurrentTriggerSuffix = "|Current"_L1;
 static constexpr QLatin1StringView DefaultTriggerSuffix = "|Default"_L1;
 
@@ -356,6 +358,26 @@ void Component::loadSettings(const KConfigGroup &configGroup, const KConfigGroup
         registerShortcut(confKey, entry[2], entry[0], entry[1], serial);
     }
 
+    // We can't just keep adding positional fields to the single shortcut line.
+    // The following is for shortcut info beyond the bare necessities.
+
+    const KConfigGroup actionInfoGroup(&configGroup, "$ActionInfo"_L1);
+    const KConfigGroup keysExtraInfoGroup(&configGroup, "$Keys"_L1);
+
+    const auto actionInfoGroups = actionInfoGroup.groupList();
+    for (const QString &actionUnique : actionInfoGroups) {
+        GlobalShortcut *shortcut = _current->_actionsMap.value(actionUnique, nullptr);
+        if (!shortcut) {
+            continue;
+        }
+
+        const KConfigGroup currentActionInfoGroup(&actionInfoGroup, actionUnique);
+        shortcut->setMomentary(currentActionInfoGroup.readEntry(MomentaryConfigKey, false));
+
+        const KConfigGroup currentKeysExtraInfoGroup(&keysExtraInfoGroup, actionUnique);
+        shortcut->setPassThroughKeyEvent(currentKeysExtraInfoGroup.readEntry(PassThroughKeyEventConfigKey, false));
+    }
+
     const KConfigGroup triggersGroup(&configGroup, "$Triggers"_L1);
 
     const auto actionTriggersGroups = triggersGroup.groupList();
@@ -446,7 +468,9 @@ void Component::writeSettings(KConfigGroup &configGroup, KConfigGroup &stateGrou
             contextGroup.writeEntry("_k_friendly_name", context->friendlyName());
         }
 
+        KConfigGroup actionInfoGroup(&contextGroup, "$ActionInfo"_L1);
         KConfigGroup inverseActionGroup(&contextGroup, "$InverseAction"_L1);
+        KConfigGroup keysExtraInfoGroup(&contextGroup, "$Keys"_L1);
         KConfigGroup triggersGroup(&contextGroup, "$Triggers"_L1);
 
         QStringList triggerParamStrings; // avoid reallocating the list for every shortcut with triggers
@@ -470,8 +494,20 @@ void Component::writeSettings(KConfigGroup &configGroup, KConfigGroup &stateGrou
             contextGroup.writeEntry(shortcut->uniqueName(), entry);
             stateGroup.writeEntry(shortcut->uniqueName(), shortcut->serial());
 
+            KConfigGroup currentActionInfoGroup(&actionInfoGroup, shortcut->uniqueName());
+
+            if (currentActionInfoGroup.readEntry(MomentaryConfigKey, false) != shortcut->isMomentary()) {
+                currentActionInfoGroup.writeEntry(MomentaryConfigKey, shortcut->isMomentary());
+            }
+
             if (!shortcut->inverseActionUniqueName().isEmpty() && !inverseActionGroup.hasKey(shortcut->inverseActionUniqueName())) {
                 inverseActionGroup.writeEntry(shortcut->uniqueName(), QStringList{shortcut->inverseActionUniqueName()});
+            }
+
+            KConfigGroup currentKeysExtraInfoGroup(&keysExtraInfoGroup, shortcut->uniqueName());
+
+            if (currentKeysExtraInfoGroup.readEntry(PassThroughKeyEventConfigKey, false) != shortcut->shouldPassThroughKeyEvent()) {
+                currentKeysExtraInfoGroup.writeEntry(PassThroughKeyEventConfigKey, shortcut->shouldPassThroughKeyEvent());
             }
 
             KConfigGroup actionTriggersGroup(&triggersGroup, shortcut->uniqueName());
