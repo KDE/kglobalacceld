@@ -110,11 +110,17 @@ public:
      */
     QList<GlobalShortcut *> getShortcutsByTrigger(const KGlobalShortcutTrigger &trigger) const;
 
-    /**
-     * Returns an active shortcut for the specified @a keySequence. If there is no active global shortcut
-     * with the given key combination, @c null will be returned.
+    /*!
+     * Returns an active shortcut for the specified \a keySequence. If there is no active global shortcut
+     * with the given key combination, \c null will be returned.
      */
     GlobalShortcut *activeShortcutByKey(const QKeySequence &keySequence) const;
+
+    /*!
+     * Returns an active shortcut for the specified \a trigger. If there is no active global shortcut
+     * with the given key combination, \c null will be returned.
+     */
+    GlobalShortcut *activeShortcutByTrigger(const KGlobalShortcutTrigger &trigger) const;
 
     /**
      * Checks if @p shortcut is available for @p component.
@@ -126,7 +132,11 @@ public:
 
     bool registerKey(const QKeySequence &key, GlobalShortcut *shortcut);
 
+    bool registerTrigger(const KGlobalShortcutTrigger &key, GlobalShortcut *shortcut);
+
     bool unregisterKey(const QKeySequence &key, GlobalShortcut *shortcut);
+
+    bool unregisterTrigger(const KGlobalShortcutTrigger &key, GlobalShortcut *shortcut);
 
     /**
      * Generates the next available global shortcut serial. Global shortcut serials increase
@@ -159,6 +169,7 @@ private:
     void scheduleRefreshServices();
     void refreshServices();
     void detectAppsWithShortcuts();
+    void notifyTriggerRecognitionActive(const KGlobalShortcutTrigger &trigger, bool active, const GlobalShortcut *shortcut);
 
     static void unregisterComponent(Component *component);
     using ComponentPtr = std::unique_ptr<Component, decltype(&unregisterComponent)>;
@@ -175,6 +186,8 @@ private:
 
     QMultiHash<QKeySequence, GlobalShortcut *> _active_keys;
     QKeySequence _active_sequence;
+
+    QMultiHash<QString, GlobalShortcut *> _active_triggers; // key is trigger.toString()
 
     Qt::KeyboardModifiers m_currentModifiers;
     // State machine:
@@ -262,6 +275,7 @@ private:
     QMultiHash<int, GlobalShortcut *> m_heldShortcuts;
 
     std::function<QString(const QString &, KGlobalAccelD::ActivationTokenUsage)> m_activationTokenCreator;
+    KGlobalAccelD::TriggerRecognitionActiveHandler m_triggerRecognitionActiveHandler;
     QTimer m_refreshServicesTimer;
     uint64_t m_serial = 0;
 };

@@ -14,6 +14,7 @@
 #include "globalshortcutcontext.h"
 #include "globalshortcutsregistry.h"
 #include "kglobalaccel.h"
+#include "kglobalshortcuttrigger.h"
 #include "kserviceactioncomponent.h"
 #include "logging.h"
 #include "sequencehelpers_p.h"
@@ -221,6 +222,11 @@ bool KGlobalAccelD::axisTriggered(int axis)
 void KGlobalAccelD::resetModifierOnlyState()
 {
     return d->m_registry->resetModifierOnlyState();
+}
+
+void KGlobalAccelD::setTriggerRecognitionActiveHandler(TriggerRecognitionActiveHandler handler)
+{
+    d->m_registry->m_triggerRecognitionActiveHandler = std::move(handler);
 }
 
 KGlobalAccelD::~KGlobalAccelD()
