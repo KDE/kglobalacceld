@@ -12,3 +12,4 @@ unset(CMAKE_TEST_LAUNCHER)
 
 ecm_add_test(componenttest.cpp LINK_LIBRARIES Qt::Test KF6::ConfigCore KGlobalAccelD)
 ecm_add_test(migrateconfigtest.cpp LINK_LIBRARIES Qt::Test KF6::ConfigCore KF6::Service KGlobalAccelD)
+ecm_add_test(triggerparsingtest.cpp LINK_LIBRARIES Qt::Test KGlobalAccelD)
