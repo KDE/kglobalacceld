@@ -22,6 +22,7 @@
 
 #include <functional>
 
+class KGlobalShortcutTrigger;
 struct KGlobalAccelDPrivate;
 
 /**
@@ -68,6 +69,39 @@ public:
     bool pointerPressed(Qt::MouseButtons pointerButtons);
     bool axisTriggered(int axis);
     void resetModifierOnlyState();
+
+    /**
+     * KGlobalAccelD calls this function to tell the owner (e.g. KWin) that a certain trigger/action pair
+     * is now active or inactive, depending on the \b active boolean.
+     *
+     * The owner can choose to implement a custom behavior (e.g. live gesture updates)
+     * depending on the component/action arguments.
+     *
+     * \param trigger the trigger to activate or deactivate
+     * \param active true if the trigger will invoke the stated action, false if it gets deactivated again
+     * \param componentName unique name of the action's registered component
+     * \param actionId unique name of the action within its component
+     * \param componentFriendlyName user-visible name of the action's registered component
+     * \param actionFriendlyName user-visible name of the action within its component
+     *
+     * \since 6.9
+     */
+    using TriggerRecognitionActiveHandler = std::function<void(const KGlobalShortcutTrigger &trigger,
+                                                               bool active,
+                                                               const QString &componentName,
+                                                               const QString &actionId,
+                                                               const QString &componentFriendlyName,
+                                                               const QString &actionFriendlyName)>;
+
+    /**
+     * Provide a @p handler function to learn when a trigger/action pair is active or inactive,
+     * which should enable or disable recognition of that trigger in response.
+     *
+     * Before destruction, every previously activated trigger will be notified as inactive.
+     *
+     * \since 6.9
+     */
+    void setTriggerRecognitionActiveHandler(TriggerRecognitionActiveHandler handler);
 
 public Q_SLOTS:
 
