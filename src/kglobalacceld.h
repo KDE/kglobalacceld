@@ -103,6 +103,12 @@ public:
      */
     void setTriggerRecognitionActiveHandler(TriggerRecognitionActiveHandler handler);
 
+    /*!
+     * To be called by KGlobalAccelD owner (e.g. KWin) to set defaults for its own and external gestures.
+     * \since 6.9
+     */
+    void setDefaultShortcutTriggers(const QString &componentUnique, const QString &shortcutUnique, const QSet<KGlobalShortcutTrigger> &triggers);
+
 public Q_SLOTS:
 
     /**
