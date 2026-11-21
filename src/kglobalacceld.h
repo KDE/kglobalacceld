@@ -74,8 +74,9 @@ public:
      * KGlobalAccelD calls this function to tell the owner (e.g. KWin) that a certain trigger/action pair
      * is now active or inactive, depending on the \b active boolean.
      *
-     * The owner can choose to implement a custom behavior (e.g. live gesture updates)
-     * depending on the component/action arguments.
+     * The owner should monitor active triggers and call triggerEvent() to notify KGlobalAccel
+     * about their status. Alternatively, the owner can choose to implement a custom behavior
+     * (e.g. live gesture updates) depending on the component/action arguments.
      *
      * \param trigger the trigger to activate or deactivate
      * \param active true if the trigger will invoke the stated action, false if it gets deactivated again
@@ -84,6 +85,7 @@ public:
      * \param componentFriendlyName user-visible name of the action's registered component
      * \param actionFriendlyName user-visible name of the action within its component
      *
+     * \sa triggerEvent
      * \since 6.9
      */
     using TriggerRecognitionActiveHandler = std::function<void(const KGlobalShortcutTrigger &trigger,
@@ -99,9 +101,24 @@ public:
      *
      * Before destruction, every previously activated trigger will be notified as inactive.
      *
+     * \sa triggerEvent
      * \since 6.9
      */
     void setTriggerRecognitionActiveHandler(TriggerRecognitionActiveHandler handler);
+
+    /*!
+     * Inform KGlobalAccelD about the status of an active trigger.
+     *
+     * `ShortcutTriggerEvent::Triggered` will invoke the assigned action, in the same way that an
+     * analogous keyboard shortcut would invoke it. Sending `ShortcutTriggerEvent::Started`
+     * prior to a `Triggered` or `Cancelled` event is optional.
+     *
+     * Events for inactive triggers will be ignored.
+     *
+     * \sa setTriggerRecognitionActiveHandler
+     * \since 6.9
+     */
+    bool triggerEvent(const KGlobalShortcutTrigger &trigger, ShortcutTriggerEvent event);
 
     /*!
      * To be called by KGlobalAccelD owner (e.g. KWin) to set defaults for its own and external gestures.
