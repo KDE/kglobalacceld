@@ -21,6 +21,7 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusMetaType>
+#include <QDBusServiceWatcher>
 #include <QMetaMethod>
 #include <QTimer>
 
@@ -64,6 +65,8 @@ struct KGlobalAccelDPrivate {
 
     GlobalShortcut *addAction(const QStringList &actionId);
 
+    void releaseClientShortcuts(const QString &client);
+
     void scheduleWriteSettings();
 
     void splitComponent(QString &component, QString &context) const
@@ -79,6 +82,9 @@ struct KGlobalAccelDPrivate {
 
     //! Timer for delayed writing to kglobalshortcutsrc
     QTimer writeoutTimer;
+
+    //! Releases the shortcuts of clients that leave the bus without calling setInactive() due to a crash
+    QDBusServiceWatcher clientWatcher;
 
     //! Our holder
     KGlobalAccelD *q;
@@ -155,6 +161,20 @@ GlobalShortcut *KGlobalAccelDPrivate::addAction(const QStringList &actionId)
                               m_registry.get());
 }
 
+void KGlobalAccelDPrivate::releaseClientShortcuts(const QString &client)
+{
+    clientWatcher.removeWatchedService(client);
+    for (const auto &component : m_registry->m_components) {
+        for (const QString &context : component->getShortcutContexts()) {
+            for (GlobalShortcut *shortcut : component->allShortcuts(context)) {
+                if (shortcut->clients.remove(client) && shortcut->clients.isEmpty()) {
+                    shortcut->setIsPresent(false);
+                }
+            }
+        }
+    }
+}
+
 Q_DECLARE_METATYPE(QStringList)
 
 KGlobalAccelD::KGlobalAccelD()
@@ -182,6 +202,12 @@ bool KGlobalAccelD::init()
 
     d->writeoutTimer.setSingleShot(true);
     connect(&d->writeoutTimer, &QTimer::timeout, d->m_registry.get(), &GlobalShortcutsRegistry::writeSettings);
+
+    d->clientWatcher.setConnection(QDBusConnection::sessionBus());
+    d->clientWatcher.setWatchMode(QDBusServiceWatcher::WatchForUnregistration);
+    connect(&d->clientWatcher, &QDBusServiceWatcher::serviceUnregistered, this, [this](const QString &client) {
+        d->releaseClientShortcuts(client);
+    });
 
     d->m_registry->loadSettings();
 
@@ -533,6 +559,7 @@ QSet<QKeySequence> KGlobalAccelD::setShortcutKeys(const QStringList &actionId, c
 
     if (setPresent) {
         shortcut->clients.insert(message().service());
+        d->clientWatcher.addWatchedService(message().service());
     }
 
     if (isAutoloading && !shortcut->isFresh()) {
