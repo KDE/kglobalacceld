@@ -53,11 +53,20 @@ set_target_properties(KGlobalAccelD PROPERTIES
 
 target_compile_definitions(KGlobalAccelD PRIVATE -DQDBUS=${qdbus_EXECUTABLE})
 
+ecm_generate_headers(KGlobalAccelD_HEADERS
+    HEADER_NAMES
+    KGlobalAccelD
+    KGlobalShortcutTrigger
+
+    REQUIRED_HEADERS KGlobalAccelD_HEADERS
+)
+
 install(FILES
     ${CMAKE_CURRENT_BINARY_DIR}/kglobalacceld_export.h
     shortcutkeystate.h
     kglobalacceld.h
     kglobalshortcuttrigger.h
+    ${KGlobalAccelD_HEADERS}
     DESTINATION ${KDE_INSTALL_INCLUDEDIR}/KGlobalAccelD/ COMPONENT Devel
 )
 
